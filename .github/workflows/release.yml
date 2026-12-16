@@ -19,7 +19,13 @@ jobs:
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
       - run: npm ci
       - run: npm test
-      - name: Build and upload to a draft release
+      # Créé d'avance : sinon electron-builder envoie plusieurs fichiers en parallèle et peut créer deux brouillons.
+      - name: Create the draft release
+        shell: bash
+        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and upload to the draft release
         run: npx electron-builder --win --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -29,7 +35,13 @@ jobs:
       # Publiée seulement une fois tous les fichiers en place : l'app ne voit jamais une release incomplète.
       - name: Publish the release
         shell: bash
-        run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest --repo "$GITHUB_REPOSITORY"
+        run: |
+          files=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' --repo "$GITHUB_REPOSITORY")
+          echo "$files"
+          for f in latest.yml "Quetes-Tarkov-Setup-${GITHUB_REF_NAME#v}.exe" "Quetes-Tarkov-Setup-${GITHUB_REF_NAME#v}.exe.blockmap"; do
+            grep -qxF "$f" <<< "$files" || { echo "Missing file: $f"; exit 1; }
+          done
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

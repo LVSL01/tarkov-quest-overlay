@@ -1,0 +1,32 @@
+# Liste blanche : tout est ignoré, sauf ce qui est autorisé ci-dessous.
+# Un profil, une capture ou une sauvegarde déposés ici ne partent donc jamais sur GitHub.
+/*
+!/.gitignore
+!/.gitattributes
+!/.github/
+!/README.md
+!/package.json
+!/package-lock.json
+!/build/
+!/data/
+!/docs/
+!/src/
+!/test/
+
+# Jamais, même dans un dossier autorisé.
+node_modules/
+.env*
+*.log
+*.pem
+*.pfx
+*.p12
+*.key
+*.lnk
+settings.json
+progress.json
+leveldb/
+/data/*
+!/data/snapshot-en.json
+!/data/snapshot-fr.json
+/build/*
+!/build/icon.ico

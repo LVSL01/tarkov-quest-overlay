@@ -1,0 +1,52 @@
+name: Release
+# Se lance quand un tag vX.Y.Z est poussé : teste, crée l'installateur et publie la release.
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check that the tag matches package.json
+        shell: bash
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm ci
+      - run: npm test
+      - name: Build and upload to a draft release
+        run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install it and run it on this machine
+        shell: pwsh
+        run: ./test/installer.ps1 -Installer (Get-ChildItem dist/*Setup*.exe).FullName
+      # Publiée seulement une fois tous les fichiers en place : l'app ne voit jamais une release incomplète.
+      - name: Publish the release
+        shell: bash
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Installe la release précédente et vérifie qu'elle se met à jour toute seule vers celle-ci.
+  update-test:
+    needs: release
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Update from the previous release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $previous = gh release list --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName' | Where-Object { $_ -ne $env:GITHUB_REF_NAME } | Select-Object -First 1
+          if (-not $previous) { 'First release, nothing to update from.'; exit 0 }
+          gh release download $previous --pattern '*Setup*.exe' --dir previous
+          ./test/installer.ps1 -Installer (Get-ChildItem previous/*.exe).FullName -ExpectUpdateTo $env:GITHUB_REF_NAME.Substring(1)

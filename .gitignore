@@ -10,6 +10,8 @@
 !/build/
 !/data/
 !/docs/
+!/portable/
+!/scripts/
 !/src/
 !/test/
 

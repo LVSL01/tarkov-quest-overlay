@@ -13,7 +13,9 @@ const { buildIndex, matchLines } = require('./price/match');
 const { openProfile, writeJson, ProgressMirror } = require('./store');
 const { Updater } = require('./updater');
 
-const RELEASES_URL = 'https://github.com/LVSL01/tarkov-quest-overlay/releases/latest';
+const RELEASES = 'https://github.com/LVSL01/tarkov-quest-overlay/releases';
+const RELEASES_URL = RELEASES + '/latest';
+const portable = global.__tqoPortable || null; // version portable, voir portable/main.js
 
 // Profil toujours au même endroit, en développement comme une fois installé, quel que soit le nom du produit.
 if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', path.join(app.getPath('appData'), 'tarkov-quest-overlay'));
@@ -147,7 +149,7 @@ function createWindow() {
   };
   win.on('moved', remember);
   win.on('resized', remember);
-  win.webContents.on('did-finish-load', () => { pushState(); if (updater) sendUpdate(updater.state); applyClickThrough(); updateScan(); });
+  win.webContents.on('did-finish-load', () => { pushState(); if (updater) sendUpdate(updater.state); if (portable) portable.started(); applyClickThrough(); updateScan(); });
   // Liens externes : toujours dans le navigateur système.
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -323,9 +325,16 @@ ipcMain.on('progress:save', (_e, p) => { if (progress) progress.save(p); });
 
 // ---------- Mise à jour ----------
 const sendUpdate = (s) => { if (win && !win.isDestroyed()) win.webContents.send('update:state', s); };
+function updateEngine() {
+  if (portable) {
+    const { PortableEngine } = require('./portable-engine');
+    return new PortableEngine({ baseUrl: RELEASES, dir: portable.dir, version: app.getVersion(), electron: process.versions.electron, restart: () => { app.relaunch(); app.quit(); } });
+  }
+  return app.isPackaged ? require('electron-updater').autoUpdater : null;
+}
 function createUpdater() {
   return new Updater({
-    engine: app.isPackaged ? require('electron-updater').autoUpdater : null,
+    engine: updateEngine(),
     version: app.getVersion(),
     attempt: { get: () => settings.updateAttempt || null, set: (v) => { settings.updateAttempt = v; saveSettings(); } },
     send: sendUpdate,
@@ -343,6 +352,7 @@ ipcMain.on('window:close', () => app.quit());
 
 app.whenReady().then(() => {
   if (!isFirstInstance) return;
+  if (portable) portable.starting();
   loadSettings();
   progress = new ProgressMirror({ userData: app.getPath('userData'), onError: (e) => console.error('progress:', e && e.message) });
   updater = createUpdater();

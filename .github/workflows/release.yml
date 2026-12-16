@@ -29,6 +29,16 @@ jobs:
         run: npx electron-builder --win --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build the portable version
+        run: node scripts/build-portable.js
+      - name: Run the portable version on this machine
+        shell: pwsh
+        run: ./test/portable.ps1 -Dir 'dist/portable/Quetes Tarkov'
+      - name: Upload the portable version
+        shell: bash
+        run: gh release upload "$GITHUB_REF_NAME" dist/app-*.asar dist/code.json dist/Quetes-Tarkov-Portable-*.zip --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Install it and run it on this machine
         shell: pwsh
         run: ./test/installer.ps1 -Installer (Get-ChildItem dist/*Setup*.exe).FullName
@@ -38,7 +48,7 @@ jobs:
         run: |
           files=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' --repo "$GITHUB_REPOSITORY")
           echo "$files"
-          for f in latest.yml "Quetes-Tarkov-Setup-${GITHUB_REF_NAME#v}.exe" "Quetes-Tarkov-Setup-${GITHUB_REF_NAME#v}.exe.blockmap"; do
+          for f in latest.yml "Quetes-Tarkov-Setup-${GITHUB_REF_NAME#v}.exe" "Quetes-Tarkov-Setup-${GITHUB_REF_NAME#v}.exe.blockmap" "Quetes-Tarkov-Portable-${GITHUB_REF_NAME#v}.zip" "app-${GITHUB_REF_NAME#v}.asar" code.json; do
             grep -qxF "$f" <<< "$files" || { echo "Missing file: $f"; exit 1; }
           done
           gh release edit "$GITHUB_REF_NAME" --draft=false --latest --repo "$GITHUB_REPOSITORY"
@@ -62,3 +72,20 @@ jobs:
           if (-not $previous) { 'First release, nothing to update from.'; exit 0 }
           gh release download $previous --pattern '*Setup*.exe' --dir previous
           ./test/installer.ps1 -Installer (Get-ChildItem previous/*.exe).FullName -ExpectUpdateTo $env:GITHUB_REF_NAME.Substring(1)
+      # Même code avec un numéro plus ancien : il doit se mettre à jour vers la release qui vient de sortir.
+      - name: Update the portable version
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $v = $env:GITHUB_REF_NAME.Substring(1)
+          gh release download $env:GITHUB_REF_NAME --pattern '*Portable*.zip' --dir portable-zip
+          Expand-Archive (Get-ChildItem portable-zip/*.zip).FullName portable-test
+          $versions = 'portable-test/Quetes Tarkov/versions'
+          npx --yes @electron/asar extract "$versions/app-$v.asar" old
+          $p = Get-Content old/package.json -Raw | ConvertFrom-Json; $p.version = '0.0.1'
+          $p | ConvertTo-Json -Depth 20 | Set-Content old/package.json
+          npx --yes @electron/asar pack old "$versions/app-0.0.1.asar"
+          Remove-Item "$versions/app-$v.asar"
+          ./test/portable.ps1 -Dir 'portable-test/Quetes Tarkov' -ExpectUpdateTo $v

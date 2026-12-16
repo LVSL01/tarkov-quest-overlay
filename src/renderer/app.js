@@ -887,7 +887,7 @@ function applyUpdate(s) {
   b.replaceChildren('Update', h('span', { class: 'ver' }, ' ' + s.next));
   b.title = s.status === 'ready'
     ? 'Version ' + s.next + ' is ready. Click to restart now, or it installs when you close the overlay.'
-    : 'Windows did not install version ' + s.next + '. Click to download it by hand.';
+    : 'Version ' + s.next + ' has to be installed by hand. Click to open the download page.';
   const box = $('#update-box');
   if (box) box.replaceWith(updateBox());
 }
@@ -900,7 +900,7 @@ function updateBox() {
     current: 'You have the latest version.',
     downloading: `Downloading version ${s.next} (${s.percent}%)...`,
     ready: `Version ${s.next} is ready. It installs when you close the overlay, or now if you restart.`,
-    blocked: `Windows did not install version ${s.next}. Download it by hand; your progress is kept.`,
+    blocked: `Version ${s.next} has to be installed by hand. Your progress is kept.`,
     error: 'Could not check for updates. Will try again later.'
   }[s.status];
   return h('div', { id: 'update-box', class: 'upd-row' },

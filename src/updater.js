@@ -33,6 +33,8 @@ class Updater {
       engine.autoInstallOnAppQuit = !this.blocked;
       this.set({ status: this.blocked ? 'blocked' : 'downloading', next: i.version, percent: 0 });
     });
+    // Version portable : la nouvelle version demande un autre exe.
+    engine.on('manual-update', (i) => { this.blocked = true; this.set({ status: 'blocked', next: i.version }); });
     engine.on('download-progress', (p) => { if (!this.blocked) this.set({ status: 'downloading', percent: Math.round(p.percent || 0) }); });
     engine.on('update-downloaded', (i) => { if (!this.blocked) this.set({ status: 'ready', next: i.version, percent: 100 }); });
     engine.on('error', (e) => {

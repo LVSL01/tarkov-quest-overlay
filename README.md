@@ -10,11 +10,13 @@ Overlay de bureau pour Escape from Tarkov : on choisit des quêtes, l'interface 
 L'installateur n'est pas signé (un certificat est payant), donc Windows peut réagir :
 
 - **SmartScreen, « Windows a protégé votre ordinateur »** : cliquez sur « Informations complémentaires », puis « Exécuter quand même », si vous faites confiance à ce dépôt.
-- **Contrôle intelligent des applications activé (Windows 11)** : il bloque l'installateur et l'app, sans bouton pour passer outre. Vous pouvez alors lancer l'app depuis le code source (voir plus bas).
+- **Contrôle intelligent des applications activé (Windows 11)** : il bloque l'installateur, sans bouton pour passer outre. Essayez alors la version portable : téléchargez `Quetes-Tarkov-Portable-x.y.z.zip`, décompressez-le où vous voulez, puis lancez `Quetes Tarkov.exe`. Cet exe est le fichier officiel d'Electron, non modifié ; le code de l'app est dans le dossier `versions`. Windows décide selon la réputation du fichier, donc rien n'est garanti.
 
 ## Mises à jour et données
 
 L'app cherche une nouvelle version au lancement, puis toutes les 6 heures, et la télécharge en arrière-plan. Un bouton « Update » apparaît dans la barre du haut : elle s'installe quand vous cliquez dessus, ou à la fermeture de l'app. Elle ne redémarre jamais toute seule.
+
+La version portable se met à jour de la même façon : seul le code est téléchargé (dossier `versions`), après vérification de son empreinte. Si une nouvelle version ne s'ouvre pas deux fois de suite, l'app revient à la précédente.
 
 Les réglages et la progression sont dans `%APPDATA%\tarkov-quest-overlay`, séparés du programme : les mises à jour et la désinstallation n'y touchent pas. Le profil est copié dans `backups` avant chaque changement de version (10 copies gardées). **Settings > Open folder** ouvre ce dossier.
 
@@ -76,6 +78,9 @@ src/main.js            fenêtre, raccourcis globaux, IPC
 src/preload.js         pont sécurisé vers l'interface
 src/store.js           réglages, migrations, sauvegardes, copie de la progression
 src/updater.js         mise à jour depuis les GitHub Releases
+src/portable-engine.js mise à jour du code de la version portable
+portable/              lanceur de la version portable
+scripts/               fabrication de la version portable
 src/data/source.js     téléchargement, cache, repli hors ligne, guide wiki
 src/data/normalize.js  conversion du format tarkov.dev vers un modèle compact
 src/renderer/          interface (HTML/CSS/JS, sans framework)

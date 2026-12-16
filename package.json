@@ -1,16 +1,17 @@
 {
   "name": "tarkov-quest-overlay",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "Overlay externe pour suivre les quêtes d'Escape from Tarkov (données tarkov.dev + guides du wiki Fandom).",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node test/normalize.test.js && node test/guide-match.test.js && node test/scanner.test.js && node test/store.test.js && node test/updater.test.js",
-    "dist": "electron-builder --win --publish never"
+    "test": "node test/normalize.test.js && node test/guide-match.test.js && node test/scanner.test.js && node test/store.test.js && node test/updater.test.js && node test/portable.test.js",
+    "dist": "electron-builder --win dir --publish never && node scripts/build-portable.js"
   },
   "license": "MIT",
   "devDependencies": {
-    "electron": "^45.7.0",
+    "@electron/asar": "^4.3.4",
+    "electron": "45.7.0",
     "electron-builder": "^26.18.0"
   },
   "dependencies": {

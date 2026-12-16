@@ -21,6 +21,7 @@ Si une étape échoue avant la publication, la release reste en brouillon et per
 
 ## Règles à respecter
 
+- **Electron** : sa version est fixée dans `package.json`. La version portable ne peut pas changer d'exe toute seule : après un changement d'Electron, ses utilisateurs doivent retélécharger le zip. Essayer d'abord le nouvel exe sur un PC où le Contrôle intelligent des applications est activé.
 - **Format des réglages modifié** : ajouter une entrée dans `MIGRATIONS` et augmenter `SETTINGS_SCHEMA` (`src/store.js`), avec un test. Ne jamais modifier une entrée déjà publiée.
 - **Ne pas changer** `name`, `build.appId`, `build.productName` ni le chemin `userData` : les mises à jour ou la progression seraient perdues.
 - **Nouveau fichier à la racine** : `.gitignore` ignore tout par défaut. L'y autoriser seulement s'il ne contient rien de personnel.

@@ -5,7 +5,7 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node test/normalize.test.js && node test/guide-match.test.js && node test/scanner.test.js && node test/store.test.js && node test/updater.test.js && node test/portable.test.js",
+    "test": "node test/normalize.test.js && node test/guide-match.test.js && node test/match.test.js && node test/scanner.test.js && node test/store.test.js && node test/updater.test.js && node test/portable.test.js",
     "dist": "electron-builder --win dir --publish never && node scripts/build-portable.js"
   },
   "license": "MIT",

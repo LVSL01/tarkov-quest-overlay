@@ -22,35 +22,51 @@ function levenshtein(a, b, max) {
   return prev[b.length];
 }
 
-/**
- * names : [{ id, name }] (noms complets, toutes langues).
- * shorts : noms courts affichés sur les cases de l'inventaire ; une ligne identique à un nom court
- * est ignorée (c'est l'étiquette d'une case, pas l'infobulle de l'objet survolé).
- */
-function buildIndex(names, shorts = []) {
-  const shortSet = new Set(shorts.map(norm).filter(Boolean));
+/** names : [{ id, name }] (noms complets, toutes langues). */
+function buildIndex(names) {
   const exact = new Map();
   const list = [];
   for (const { id, name } of names) {
     const n = norm(name);
-    if (n.length < 4) continue; // trop court pour être reconnu sans ambiguïté
+    if (n.length < 3) continue; // trop court pour être reconnu sans ambiguïté
     if (!exact.has(n)) exact.set(n, new Set());
     exact.get(n).add(id);
-    list.push({ id, n });
+    if (n.length >= 4) list.push({ id, n });
   }
-  return { exact, list, shortSet };
+  return { exact, list };
 }
 
 const MIN_SIM = 0.84;
+const MAX_LINES = 4;
 
-/** Renvoie { id, name, sim } ou null. */
+/**
+ * Textes à comparer, du plus long au plus court : un nom long est écrit sur plusieurs lignes, et
+ * l'icône de cadenas au début est lue comme une ou deux lettres (« A Velocity... »).
+ */
+function candidates(lines) {
+  const ls = lines.map(norm).filter(Boolean);
+  const out = new Set();
+  for (let n = Math.min(MAX_LINES, ls.length); n >= 1; n--) {
+    for (let i = 0; i + n <= ls.length; i++) {
+      const t = ls.slice(i, i + n).join(' ');
+      out.add(t);
+      const cut = t.replace(/^[a-z0-9]{1,2} /, '');
+      if (cut.length >= 3) out.add(cut);
+    }
+  }
+  return [...out];
+}
+
+/** Renvoie { id, sim, text } ou null. */
 function matchLines(index, lines) {
+  const texts = candidates(lines);
+  for (const t of texts) {
+    const hit = index.exact.get(t);
+    if (hit && hit.size === 1) return { id: [...hit][0], sim: 1, text: t };
+  }
   let best = null;
-  for (const raw of lines) {
-    const line = norm(raw);
-    if (line.length < 4 || (index.shortSet && index.shortSet.has(line))) continue;
-    const hit = index.exact.get(line);
-    if (hit && hit.size === 1) return { id: [...hit][0], sim: 1, text: raw };
+  for (const line of texts) {
+    if (line.length < 4) continue;
     const maxD = Math.floor(line.length * (1 - MIN_SIM)) + 1;
     const scored = [];
     for (const c of index.list) {
@@ -66,7 +82,7 @@ function matchLines(index, lines) {
     // Un autre objet presque aussi proche : ambigu, on ne choisit pas.
     const rival = scored.find((s) => s.id !== top.id);
     if (rival && top.sim - rival.sim < 0.05) continue;
-    if (!best || top.sim > best.sim) best = { id: top.id, sim: top.sim, text: raw };
+    if (!best || top.sim > best.sim) best = { id: top.id, sim: top.sim, text: line };
   }
   return best;
 }

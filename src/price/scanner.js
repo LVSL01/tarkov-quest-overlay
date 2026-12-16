@@ -100,7 +100,7 @@ class AutoScanner {
   async identify(g, alive) {
     if (g.mask) maskRect(g.bgra, g.width, g.height, g.mask);
     const boxes = findTooltips(g.bgra, g.width, g.height, g.curX, g.curY)
-      .filter((b) => !g.mask || !touches(b, g.mask)).slice(0, 3);
+      .filter((b) => !g.mask || !touches(b, g.mask)).slice(0, 4);
     const previous = this.lastKeys || new Set();
     const keys = boxes.map((b) => tooltipKey(g.bgra, g.width, b));
     this.lastKeys = new Set(keys);

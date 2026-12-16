@@ -3,6 +3,7 @@
 // On cherche les zones connexes de noir pur assez grandes et pleines, la plus proche du curseur d'abord.
 'use strict';
 
+const MAX_DIST = 220; // au-delà (en pixels 1080p), ce n'est pas l'infobulle de l'objet survolé
 const BLACK_MAX = 3; // tolérance par canal (le reste de l'interface est rarement noir pur)
 
 /**
@@ -36,19 +37,22 @@ function findTooltips(bgra, w, h, cx, cy) {
       if (y < h - 1 && black[p + w] && !seen[p + w]) { seen[p + w] = 1; stack[sp++] = p + w; }
     }
     const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
-    if (bw < 50 || bh < 14 || bh > 160 || bw < bh * 1.5) continue;
+    if (bw < 36 || bh < 14 || bh > 160 || bw < bh) continue; // noms courts et noms sur plusieurs lignes compris
     if (count / (bw * bh) < 0.55) continue; // une infobulle est presque pleine (le texte fait des trous)
     // Il faut du texte clair dedans.
     let bright = 0;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const o = (y * w + x) * 4;
-      if (bgra[o + 2] > 120 && bgra[o + 1] > 120) bright++;
+      if (bgra[o + 2] > 90 && bgra[o + 1] > 90) bright++; // le texte des petites infobulles est assez gris
     }
     if (bright < 20) continue;
     const dx = Math.max(x0 - cx, 0, cx - x1), dy = Math.max(y0 - cy, 0, cy - y1);
-    out.push({ x: x0, y: y0, width: bw, height: bh, dist: Math.hypot(dx, dy) });
+    const dist = Math.hypot(dx, dy);
+    if (dist > MAX_DIST) continue;
+    // L'infobulle est presque toujours au-dessus de la souris : à distance proche, celles du dessous passent après.
+    out.push({ x: x0, y: y0, width: bw, height: bh, dist, rank: dist + (y0 > cy ? 60 : 0) });
   }
-  out.sort((a, b) => a.dist - b.dist);
+  out.sort((a, b) => a.rank - b.rank);
   return out;
 }
 

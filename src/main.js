@@ -165,14 +165,12 @@ let priceRetryAt = 0;
 async function ensurePrices() {
   const d = await prices.load();
   if (priceIndex && priceIndex.at === d.generatedAt) return;
-  const names = [], shorts = [];
+  const names = [];
   for (const [id, p] of Object.entries(d.items)) {
     if (p.en) names.push({ id, name: p.en });
     if (p.fr && p.fr !== p.en) names.push({ id, name: p.fr });
-    if (p.sen) shorts.push(p.sen);
-    if (p.sfr) shorts.push(p.sfr);
   }
-  priceIndex = { ...buildIndex(names, shorts), at: d.generatedAt, items: d.items };
+  priceIndex = { ...buildIndex(names), at: d.generatedAt, items: d.items };
   scanner.clearCache();
 }
 /** Prix en mémoire ? Sinon les charge en arrière-plan (au plus un essai par minute). */
@@ -202,11 +200,11 @@ async function grabAround(pt) {
   const k = size.height / 1080; // tailles pensées pour du 1080p
   const px = size.width / disp.bounds.width, py = size.height / disp.bounds.height;
   const cx = (pt.x - disp.bounds.x) * px, cy = (pt.y - disp.bounds.y) * py;
-  // L'infobulle s'affiche au-dessus à droite du curseur : zone large pour ne pas la couper.
-  // Près du bord droit, elle se décale vers la gauche, donc la zone aussi.
-  const width = Math.min(size.width, Math.round(700 * k)), height = Math.min(size.height, Math.round(220 * k));
-  const x = Math.max(0, Math.min(size.width - width, Math.round(cx - 60 * k)));
-  const y = Math.max(0, Math.min(size.height - height, Math.round(cy - 130 * k)));
+  // L'infobulle s'affiche près du curseur, en général au-dessus à droite, mais elle se décale près des
+  // bords de l'écran : la zone est large de tous les côtés pour ne jamais la couper.
+  const width = Math.min(size.width, Math.round(1200 * k)), height = Math.min(size.height, Math.round(460 * k));
+  const x = Math.max(0, Math.min(size.width - width, Math.round(cx - 520 * k)));
+  const y = Math.max(0, Math.min(size.height - height, Math.round(cy - 300 * k)));
   let crop = src.thumbnail.crop({ x, y, width, height });
   if (Math.abs(k - 1) > 0.05) crop = crop.resize({ width: Math.round(width / k), height: Math.round(height / k), quality: 'best' });
   const cs = crop.getSize();

@@ -7,7 +7,9 @@ const index = buildIndex([
   { id: 'mppv', name: 'Velocity Systems MPPV Multi-Purpose Patrol Vest (Wolf Grey)' },
   { id: 'mppv2', name: 'Velocity Systems MPPV Multi-Purpose Patrol Vest (Ranger Green)' },
   { id: 'propital', name: 'Propital regenerative stimulant injector' },
-  { id: 'a', name: 'Same name' }, { id: 'b', name: 'Same name' }
+  { id: 'a', name: 'Same name' }, { id: 'b', name: 'Same name' },
+  { id: 'lps', name: '7.62x54mm R LPS gzh' }, { id: 'vltor', name: 'SA58/FAL Vltor CASV-FAS handguard' },
+  { id: 'ps', name: '5.45x39mm PS gs' }, { id: 'pp', name: '5.45x39mm PP gs' }
 ]);
 const id = (...lines) => { const r = matchLines(index, lines); return r && r.id; };
 
@@ -18,7 +20,10 @@ assert.strictEqual(id('Tea'), 'tea');
 assert.strictEqual(id('A Velocity Systems MPPV Multi-', 'Purpose Patrol Vest (Wolf Grey)'), 'mppv');
 assert.strictEqual(id('A Velocity Systems MPPV Multi-', 'Purpose Patrol Vest (Ranger Green)'), 'mppv2');
 assert.strictEqual(id('Propital regeneratlve stimulant injectar'), 'propital'); // petites erreurs de lecture
-assert.strictEqual(id('Same name'), null);                // ambigu : rien
+assert.strictEqual(id('Same name'), 'a');                 // même nom : le premier, trié par l'appelant
+assert.strictEqual(id('SA58/FAL Vitor CASV-FAS handguard'), 'vltor'); // l lu comme i
+assert.strictEqual(id('S.45x39mm PS gs'), 'ps');          // 5 lu comme S
+assert.strictEqual(id('5.45x39mm PE gs'), null);          // ambigu entre deux munitions : rien
 assert.strictEqual(id('Purchase'), null);
 assert.strictEqual(id(), null);
 console.log('match: OK');

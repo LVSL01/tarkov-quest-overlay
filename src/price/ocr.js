@@ -39,10 +39,10 @@ class Ocr {
     await this.worker.setParameters({ tessedit_pageseg_mode: '11' }); // texte épars
     return this.worker;
   }
-  /** Renvoie (promesse) la liste des lignes lues. */
-  async lines(bgra, w, h) {
+  /** Renvoie (promesse) la liste des lignes lues. scale : agrandissement (un autre donne une seconde chance). */
+  async lines(bgra, w, h, scale = 3) {
     const worker = await this.ready();
-    const { data } = await worker.recognize(toPgm(bgra, w, h));
+    const { data } = await worker.recognize(toPgm(bgra, w, h, scale));
     return String(data.text || '').split('\n').map((s) => s.trim()).filter(Boolean);
   }
   async close() { if (this.worker) { await this.worker.terminate(); this.worker = null; } }

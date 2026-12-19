@@ -39,12 +39,16 @@ function maskRect(bgra, w, h, m) {
 /** Infobulle collée à l'overlay : elle passe dessous, son texte est coupé. */
 const touches = (b, m) => b.x <= m.x + m.width + 1 && b.x + b.width >= m.x - 1 && b.y <= m.y + m.height + 1 && b.y + b.height >= m.y - 1;
 
+const NEAR = 90;
+const COVERED = { covered: true };
+
 class AutoScanner {
   /**
    * cursor() -> { x, y } ; overOverlay(pt) -> bool
    * grab(pt) -> { bgra, width, height, curX, curY, mask } ou null (mask : overlay dans l'image, ou null)
-   * read(bgra, w, h) -> objet reconnu ({ id, ... }) ou null ; ready() -> bool (prix chargés)
-   * send(objet | null)
+   * read(bgra, w, h) -> objet reconnu ({ id, ... }), { unknown: texte lu } ou null ; ready() -> bool (prix chargés)
+   * send(objet | { unknown } | { covered: true } | null)
+   * restMiss(capture) : facultatif, souris arrêtée sans objet trouvé (une fois par arrêt)
    */
   constructor(io, options = {}) {
     this.io = io; this.o = { ...DEFAULTS, ...options };
@@ -65,11 +69,11 @@ class AutoScanner {
     let last = null, movedAt = now(), nextAt = 0;
     while (this.active && run === this.run) {
       const pt = this.io.cursor();
-      if (!last || pt.x !== last.x || pt.y !== last.y) { movedAt = now(); last = pt; }
+      if (!last || pt.x !== last.x || pt.y !== last.y) { movedAt = now(); last = pt; this.restSeen = false; }
       const idle = now() - movedAt > this.o.idleAfterMs;
       if (now() >= nextAt + (idle ? this.o.idleMs : this.o.movingMs)) {
         try {
-          await this.scan(pt, run);
+          await this.scan(pt, run, idle);
           nextAt = now();
         } catch (e) {
           if (this.io.error) this.io.error(e);
@@ -80,7 +84,7 @@ class AutoScanner {
     }
   }
 
-  async scan(pt, run = this.run) {
+  async scan(pt, run = this.run, idle = false) {
     const alive = () => this.active && run === this.run;
     let item = null;
     if (this.io.ready() && !this.io.overOverlay(pt)) {
@@ -88,6 +92,10 @@ class AutoScanner {
       if (!alive()) return;
       if (g) item = await this.identify(g, alive);
       if (!alive()) return;
+      if (g && idle && !this.restSeen) {
+        this.restSeen = true;
+        if (!(item && item.id) && this.io.restMiss) this.io.restMiss(g);
+      }
     }
     if (item) {
       this.seenAt = Date.now();
@@ -99,8 +107,10 @@ class AutoScanner {
 
   async identify(g, alive) {
     if (g.mask) maskRect(g.bgra, g.width, g.height, g.mask);
-    const boxes = findTooltips(g.bgra, g.width, g.height, g.curX, g.curY)
-      .filter((b) => !g.mask || !touches(b, g.mask)).slice(0, 4);
+    const all = findTooltips(g.bgra, g.width, g.height, g.curX, g.curY);
+    const hidden = g.mask ? all.filter((b) => touches(b, g.mask)) : [];
+    const boxes = all.filter((b) => !hidden.includes(b)).slice(0, 4);
+    let unknown = null;
     const previous = this.lastKeys || new Set();
     const keys = boxes.map((b) => tooltipKey(g.bgra, g.width, b));
     this.lastKeys = new Set(keys);
@@ -111,14 +121,17 @@ class AutoScanner {
         if (this.misses >= 2 && !previous.has(key)) continue;
         const item = await this.io.read(cropBgra(g.bgra, g.width, b), b.width, b.height);
         if (!alive()) return null;
-        this.misses = item ? 0 : this.misses + 1;
+        this.misses = item && item.id ? 0 : this.misses + 1;
         this.cache.set(key, item || null);
         if (this.cache.size > this.o.cacheSize) this.cache.delete(this.cache.keys().next().value);
       }
       const item = this.cache.get(key);
-      if (item) return item;
+      if (item && item.id) return item;
+      // Dire ce qui a été lu, seulement pour une infobulle proche de la souris et stable.
+      if (item && !unknown && b.dist <= NEAR && previous.has(key)) unknown = item;
     }
-    return null;
+    if (unknown) return unknown;
+    return hidden.some((b) => b.dist <= NEAR) ? COVERED : null;
   }
 
   /** À appeler quand les prix changent : les résultats gardés contiennent les anciens. */

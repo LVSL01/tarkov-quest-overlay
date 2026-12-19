@@ -22,18 +22,27 @@ function levenshtein(a, b, max) {
   return prev[b.length];
 }
 
-/** names : [{ id, name }] (noms complets, toutes langues). */
+/** Réunit les caractères que l'OCR confond (0/O, 1/I/l, 5/S, 8/B), sans tenir compte des espaces. */
+const fold = (n) => n.replace(/ /g, '').replace(/0/g, 'o').replace(/[1i]/g, 'l').replace(/5/g, 's').replace(/8/g, 'b');
+
+/**
+ * names : [{ id, name }] (noms complets, toutes langues). Si plusieurs objets portent exactement le même
+ * nom (plaques, affiches...), le premier de la liste est retenu : l'appelant les trie.
+ */
 function buildIndex(names) {
-  const exact = new Map();
+  const exact = new Map(), folded = new Map();
   const list = [];
   for (const { id, name } of names) {
     const n = norm(name);
     if (n.length < 3) continue; // trop court pour être reconnu sans ambiguïté
-    if (!exact.has(n)) exact.set(n, new Set());
-    exact.get(n).add(id);
+    if (exact.has(n)) continue;
+    exact.set(n, id);
+    const f = fold(n);
+    if (!folded.has(f)) folded.set(f, new Set());
+    folded.get(f).add(id);
     if (n.length >= 4) list.push({ id, n });
   }
-  return { exact, list };
+  return { exact, folded, list };
 }
 
 const MIN_SIM = 0.84;
@@ -61,8 +70,10 @@ function candidates(lines) {
 function matchLines(index, lines) {
   const texts = candidates(lines);
   for (const t of texts) {
-    const hit = index.exact.get(t);
-    if (hit && hit.size === 1) return { id: [...hit][0], sim: 1, text: t };
+    const id = index.exact.get(t);
+    if (id) return { id, sim: 1, text: t };
+    const near = index.folded.get(fold(t));
+    if (near && near.size === 1) return { id: [...near][0], sim: 0.99, text: t };
   }
   let best = null;
   for (const line of texts) {

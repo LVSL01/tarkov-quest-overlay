@@ -927,11 +927,19 @@ function renderPrice(r) {
     }
     return;
   }
+  if (r.unknown || r.covered) {
+    el.classList.add('empty');
+    el.append(h('div', { class: 'muted small' }, r.covered
+      ? 'The item name is under this overlay. Move the overlay away from the item.'
+      : `Read "${r.unknown}", but no item has this name.`));
+    return;
+  }
   const rub = (n) => Math.round(n).toLocaleString('en-US') + ' ₽';
   el.append(h('div', { class: 'pp-name', title: r.name }, r.name),
     h('div', { class: 'pp-rows' },
       r.trader ? h('div', { class: 'pp-row' }, h('span', { class: 'pp-k' }, r.trader.name), h('b', null, rub(r.trader.price))) : null,
-      r.flea ? h('div', { class: 'pp-row', title: 'Flea market, 24 h average (tarkov.dev)' }, h('span', { class: 'pp-k' }, 'Flea'), h('b', null, rub(r.flea))) : null));
+      r.flea ? h('div', { class: 'pp-row', title: 'Flea market, 24 h average (tarkov.dev)' }, h('span', { class: 'pp-k' }, 'Flea'), h('b', null, rub(r.flea))) : null,
+      !r.flea ? h('div', { class: 'muted small' }, r.trader ? 'No flea market price' : 'No price: this item cannot be sold') : null));
 }
 
 // ---------- Paramètres : raccourcis clavier ----------

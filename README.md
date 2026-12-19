@@ -45,7 +45,9 @@ Les raccourcis se changent dans l'app, avec le bouton **Paramètres** de la barr
 
 ## Prix de l'objet survolé
 
-En mode compact, tant que l'overlay est visible, l'app lit toute seule l'infobulle de l'objet sous la souris et affiche son prix (meilleur marchand et marché PvE). Aucune touche n'est nécessaire. Le scan est arrêté en mode complet et quand l'overlay est masqué. Une infobulle cachée en partie par l'overlay n'est pas lue.
+En mode compact, tant que l'overlay est visible, l'app lit toute seule l'infobulle de l'objet sous la souris et affiche son prix (meilleur marchand et marché PvE). Aucune touche n'est nécessaire. Le scan est arrêté en mode complet et quand l'overlay est masqué. Une infobulle cachée en partie par l'overlay n'est pas lue : l'app le signale. Si un nom lu ne correspond à aucun objet, elle affiche le texte lu.
+
+Pour comprendre les échecs, l'app garde sur le PC les 20 derniers textes non reconnus et 5 captures de la zone autour de la souris, dans `%APPDATA%\tarkov-quest-overlay\cache\scan-misses`. Rien n'est envoyé.
 
 ## Windows 11 : Contrôle intelligent des applications
 

@@ -166,7 +166,10 @@ async function ensurePrices() {
   const d = await prices.load();
   if (priceIndex && priceIndex.at === d.generatedAt) return;
   const names = [];
-  for (const [id, p] of Object.entries(d.items)) {
+  // Objets de même nom : d'abord ceux vendus au marché, puis les moins chers (ne jamais surestimer).
+  const cost = (p) => (p.flea ? p.flea : p.traderPrice ? 1e12 + p.traderPrice : Infinity);
+  const entries = Object.entries(d.items).sort((a, b) => { const x = cost(a[1]), y = cost(b[1]); return x === y ? 0 : x - y; });
+  for (const [id, p] of entries) {
     if (p.en) names.push({ id, name: p.en });
     if (p.fr && p.fr !== p.en) names.push({ id, name: p.fr });
   }
@@ -220,18 +223,48 @@ async function grabAround(pt) {
   };
 }
 
-/** Lit une infobulle et renvoie l'objet avec ses prix, ou null. */
+/**
+ * Garde sur ce PC les derniers échecs, pour comprendre ce qui n'est pas reconnu. Les plus anciens sont
+ * écrasés (max fichiers par type). Rien n'est envoyé.
+ */
+const missCount = {};
+function keepMiss(kind, max, png, text) {
+  const dir = path.join(app.getPath('userData'), 'cache', 'scan-misses');
+  const n = (missCount[kind] = (missCount[kind] || 0) + 1) % max;
+  fs.mkdir(dir, { recursive: true }, (e) => {
+    if (e) return;
+    fs.writeFile(path.join(dir, `${kind}-${n}.png`), png, () => {});
+    fs.writeFile(path.join(dir, `${kind}-${n}.txt`), new Date().toISOString() + '\n' + text + '\n', () => {});
+  });
+}
+/** Souris arrêtée et aucun objet reconnu : garde la zone regardée (l'overlay y est effacé). */
+function keepZone(g) {
+  keepMiss('zone', 5, nativeImage.createFromBitmap(g.bgra, { width: g.width, height: g.height }).toPNG(), `souris ${Math.round(g.curX)},${Math.round(g.curY)}`);
+}
+
+/** Lit une infobulle et renvoie l'objet avec ses prix, { unknown: texte } ou null. */
 async function readTooltip(bgra, w, h) {
   const index = priceIndex;
-  const lines = await ocr.lines(bgra, w, h);
-  const hit = matchLines(index, lines);
+  let lines = await ocr.lines(bgra, w, h);
+  let hit = matchLines(index, lines);
+  if (!hit) {
+    // Seconde lecture avec un autre agrandissement : les erreurs de l'OCR ne sont pas les mêmes.
+    const again = await ocr.lines(bgra, w, h, 4);
+    hit = matchLines(index, again);
+    if (hit || !lines.length) lines = again;
+  }
   // Dernière infobulle lue, gardée pour diagnostiquer une lecture ratée (écrasée à chaque fois).
   const dir = path.join(app.getPath('userData'), 'cache');
   const png = nativeImage.createFromBitmap(bgra, { width: w, height: h }).toPNG();
   fs.writeFile(path.join(dir, 'last-price-scan.png'), png, () => {});
   fs.writeFile(path.join(dir, 'last-price-scan.txt'), lines.join('\n') + '\n=> ' + (hit ? hit.id + ' ' + hit.sim.toFixed(2) : 'no match') + '\n', () => {});
-  const p = hit && index.items[hit.id];
-  if (!p || (!p.flea && !p.traderPrice)) return null; // pas de prix : on n'affiche rien
+  if (!hit) {
+    const text = lines.join(' ');
+    if ((text.match(/[a-z0-9]/gi) || []).length < 3) return null;
+    keepMiss('texte', 20, png, text);
+    return { unknown: text.slice(0, 120) };
+  }
+  const p = index.items[hit.id];
   return { id: hit.id, name: p.en || p.fr, trader: p.traderPrice ? { name: p.trader, price: p.traderPrice } : null, flea: p.flea || 0 };
 }
 
@@ -362,7 +395,7 @@ app.whenReady().then(() => {
   ocr = new Ocr({ cachePath: path.join(app.getPath('userData'), 'ocr') });
   scanner = new AutoScanner({
     cursor: () => screen.getCursorScreenPoint(), overOverlay, grab: grabAround, read: readTooltip,
-    ready: pricesReady, send: sendPrice, error: (e) => console.error('price scan:', e && e.message)
+    ready: pricesReady, send: sendPrice, restMiss: keepZone, error: (e) => console.error('price scan:', e && e.message)
   });
   createWindow();
   registerHotkeys();
